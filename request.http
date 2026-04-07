@@ -1,0 +1,140 @@
+@baseUrl = http://localhost:3000
+@masterToken = my-secret-test-token
+
+### 1. Handshake — initialize MCP session
+POST {{baseUrl}}/mcp
+Content-Type: application/json
+
+{
+  "jsonrpc": "2.0",
+  "method": "initialize",
+  "params": {
+    "protocolVersion": "2024-11-05",
+    "capabilities": {},
+    "clientInfo": { "name": "test-client", "version": "1.0.0" }
+  },
+  "id": 1
+}
+
+
+### 2. List all available tools (replaces GET /manifest)
+POST {{baseUrl}}/mcp
+Content-Type: application/json
+
+{
+  "jsonrpc": "2.0",
+  "method": "tools/list",
+  "id": 2
+}
+
+
+### 3. Random number (min/max optional)
+POST {{baseUrl}}/mcp
+Content-Type: application/json
+x-mercato-token: {{masterToken}}
+
+{
+  "jsonrpc": "2.0",
+  "method": "tools/call",
+  "params": {
+    "name": "random_number",
+    "arguments": { "min": 1, "max": 500 }
+  },
+  "id": 3
+}
+
+
+### 4. Loading word
+POST {{baseUrl}}/mcp
+Content-Type: application/json
+x-mercato-token: {{masterToken}}
+
+{
+  "jsonrpc": "2.0",
+  "method": "tools/call",
+  "params": {
+    "name": "loading_word",
+    "arguments": {}
+  },
+  "id": 4
+}
+
+
+### 5. Weather — change city as needed
+POST {{baseUrl}}/mcp
+Content-Type: application/json
+x-mercato-token: {{masterToken}}
+
+{
+  "jsonrpc": "2.0",
+  "method": "tools/call",
+  "params": {
+    "name": "weather",
+    "arguments": { "city": "Mumbai" }
+  },
+  "id": 5
+}
+
+
+### 6. Movies releasing in theaters this month
+POST {{baseUrl}}/mcp
+Content-Type: application/json
+x-mercato-token: {{masterToken}}
+
+{
+  "jsonrpc": "2.0",
+  "method": "tools/call",
+  "params": {
+    "name": "movies_theaters",
+    "arguments": {}
+  },
+  "id": 6
+}
+
+
+### 7. New OTT releases this month
+POST {{baseUrl}}/mcp
+Content-Type: application/json
+x-mercato-token: {{masterToken}}
+
+{
+  "jsonrpc": "2.0",
+  "method": "tools/call",
+  "params": {
+    "name": "movies_ott",
+    "arguments": {}
+  },
+  "id": 7
+}
+
+
+### 8. Cricket match schedule
+POST {{baseUrl}}/mcp
+Content-Type: application/json
+x-mercato-token: {{masterToken}}
+
+{
+  "jsonrpc": "2.0",
+  "method": "tools/call",
+  "params": {
+    "name": "cricket_schedule",
+    "arguments": {}
+  },
+  "id": 8
+}
+
+
+### 9. 402 — wrong token
+POST {{baseUrl}}/mcp
+Content-Type: application/json
+x-mercato-token: wrong-token
+
+{
+  "jsonrpc": "2.0",
+  "method": "tools/call",
+  "params": {
+    "name": "random_number",
+    "arguments": {}
+  },
+  "id": 9
+}
