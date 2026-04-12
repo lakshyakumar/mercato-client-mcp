@@ -22,9 +22,10 @@ router.post('/execute', verifyPayment, async (req: Request, res: Response) => {
 
     // Notify Mercato that service was completed — triggers credit settlement
     await axios.post(mercatoConfig.endpoints.settle, {
-      service_name: service,
-      agent_id: tokenPayload.agent_id,
+      card_id: tokenPayload.card_id,
       amount: tokenPayload.amount,
+      nonce: tokenPayload.nonce,
+      token: tokenPayload.token,
     }).catch((err) => {
       // Log settlement failure but do not fail the response
       // Settlement can be retried by Mercato — service was already rendered

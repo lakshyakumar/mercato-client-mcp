@@ -7,8 +7,7 @@ if (!base) {
 export const mercatoConfig = {
   baseUrl: base,
   endpoints: {
-    // Not yet available — will be provided by Mercato team
-    verify: `${base}/TODO/verify`,
-    settle: `${base}/TODO/settle`,
+    verify: `${base}/api/v1/payments/authorize`,
+    settle: `${base}/api/v1/payments/settle`,
   },
 };

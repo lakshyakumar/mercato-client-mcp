@@ -15,14 +15,15 @@ export const server = new McpServer({
   version: '1.0.0',
 });
 
-async function settle(serviceName: string) {
+async function settle() {
   const tokenPayload = tokenStorage.getStore();
-  if (!tokenPayload || tokenPayload.agent_id === 'master') return;
+  if (!tokenPayload || tokenPayload.card_id === 'master') return;
 
   await axios.post(mercatoConfig.endpoints.settle, {
-    service_name: serviceName,
-    agent_id: tokenPayload.agent_id,
+    card_id: tokenPayload.card_id,
     amount: tokenPayload.amount,
+    nonce: tokenPayload.nonce,
+    token: tokenPayload.token,
   }).catch((err) => {
     // Log settlement failure but do not fail the response
     // Service was already rendered — Mercato can retry settlement
@@ -45,7 +46,7 @@ server.tool(
   },
   async ({ min, max }) => {
     const result = await randomNumber({ min, max });
-    await settle('random_number');
+    await settle();
     return toText(result);
   }
 );
@@ -56,7 +57,7 @@ server.tool(
   {},
   async () => {
     const result = await loadingWord();
-    await settle('loading_word');
+    await settle();
     return toText(result);
   }
 );
@@ -69,7 +70,7 @@ server.tool(
   },
   async ({ city }) => {
     const result = await weather({ city });
-    await settle('weather');
+    await settle();
     return toText(result);
   }
 );
@@ -80,7 +81,7 @@ server.tool(
   {},
   async () => {
     const result = await moviesTheaters();
-    await settle('movies_theaters');
+    await settle();
     return toText(result);
   }
 );
@@ -91,7 +92,7 @@ server.tool(
   {},
   async () => {
     const result = await moviesOtt();
-    await settle('movies_ott');
+    await settle();
     return toText(result);
   }
 );
@@ -102,7 +103,7 @@ server.tool(
   {},
   async () => {
     const result = await cricketSchedule();
-    await settle('cricket_schedule');
+    await settle();
     return toText(result);
   }
 );

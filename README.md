@@ -172,6 +172,61 @@ Add this to your MCP client config:
 }
 ```
 
+## Mercato payment API
+
+This server integrates with the Mercato payment API to verify and settle agent credits.
+
+### Authorize (verify)
+
+```
+POST {{MERCATO_BASE_URL}}/api/v1/payments/authorize
+```
+
+Called when a `tools/call` request arrives. The `x-mercato-token` header must contain the JSON-encoded authorize payload signed by the agent card:
+
+```json
+{
+  "card_id": "...",
+  "payload": {},
+  "nonce": "...",
+  "timestamp": 1712345678,
+  "signature": "...",
+  "mcp_id": "...",
+  "amount": 2
+}
+```
+
+On success, Mercato returns:
+
+```json
+{ "status": "authorized", "token": { "Data": { ... }, "Signature": "..." } }
+```
+
+The returned `token`, along with `card_id`, `amount`, and `nonce`, is carried through async context and used for settlement.
+
+### Settle
+
+```
+POST {{MERCATO_BASE_URL}}/api/v1/payments/settle
+```
+
+Called after each tool executes successfully. Sends the authorized token back to credit the MCP operator:
+
+```json
+{
+  "card_id": "...",
+  "amount": 2,
+  "nonce": "...",
+  "token": { "Data": { ... }, "Signature": "..." }
+}
+```
+
+On success, Mercato returns `{ "status": "settled" }`.
+
+Settlement failures are logged but do not fail the tool response — the service has already been rendered.
+
+---
+
 ## Project structure
 
 ```
