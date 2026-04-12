@@ -3,23 +3,12 @@ import { Request, Response, NextFunction } from 'express';
 import axios from 'axios';
 import { mercatoConfig } from '../config/mercato';
 
-// Shape of the signed token returned by Mercato after authorization
-export interface SignedToken {
-  Data: {
-    From: string;
-    To: string;
-    Amount: number;
-    Nonce: number;
-  };
-  Signature: string;
-}
-
-// Stored after a successful /api/v1/payments/authorize — used for settlement
+// Payload returned by Mercato after verifying a token
 export interface MercatoTokenPayload {
-  card_id: string;
+  service_name: string;
   amount: number;
-  nonce: string;
-  token: SignedToken;
+  agent_id: string;
+  exp: number;
 }
 
 // Passes token payload through async context into MCP tool handlers
@@ -41,10 +30,10 @@ export async function verifyPayment(req: Request, res: Response, next: NextFunct
     return;
   }
 
-  const rawToken = req.headers['x-mercato-token'] as string | undefined;
+  const token = req.headers['x-mercato-token'] as string | undefined;
   const serviceName = req.body?.params?.name as string | undefined;
 
-  if (!rawToken) {
+  if (!token) {
     res.status(402).json({ error: 'Missing x-mercato-token header' });
     return;
   }
@@ -58,38 +47,26 @@ export async function verifyPayment(req: Request, res: Response, next: NextFunct
   // Set MASTER_TOKEN in .env and pass it as x-mercato-token to skip all payment checks.
   // Never use this in production.
   const masterToken = process.env.MASTER_TOKEN;
-  if (masterToken && rawToken === masterToken) {
+  if (masterToken && token === masterToken) {
     const payload: MercatoTokenPayload = {
-      card_id: 'master',
+      service_name: serviceName,
       amount: 0,
-      nonce: '',
-      token: { Data: { From: '', To: '', Amount: 0, Nonce: 0 }, Signature: '' },
+      agent_id: 'master',
+      exp: 0,
     };
     tokenStorage.run(payload, () => next());
     return;
   }
 
-  // The x-mercato-token header carries the JSON-encoded authorize request body
-  // (card_id, payload, nonce, timestamp, signature, mcp_id, amount)
-  let authorizeBody: Record<string, unknown>;
   try {
-    authorizeBody = JSON.parse(rawToken);
-  } catch {
-    res.status(402).json({ error: 'Invalid token format — expected JSON' });
-    return;
-  }
-
-  try {
-    // Forward the token fields to Mercato for verification and credit reservation
-    const response = await axios.post(mercatoConfig.endpoints.verify, authorizeBody);
-
-    const { token } = response.data as { status: string; token: SignedToken };
-    const payload: MercatoTokenPayload = {
-      card_id: authorizeBody.card_id as string,
-      amount: authorizeBody.amount as number,
-      nonce: authorizeBody.nonce as string,
+    // Send token to Mercato for verification — marks the token as in-use
+    // and prevents double-spending before the tool executes
+    const response = await axios.post(mercatoConfig.endpoints.verify, {
       token,
-    };
+      service_name: serviceName,
+    });
+
+    const payload = response.data as MercatoTokenPayload;
     tokenStorage.run(payload, () => next());
   } catch (err: any) {
     const status = err.response?.status;

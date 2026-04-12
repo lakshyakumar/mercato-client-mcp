@@ -172,56 +172,66 @@ Add this to your MCP client config:
 }
 ```
 
-## Mercato payment API
+## Mercato payment flow
 
-This server integrates with the Mercato payment API to verify and settle agent credits.
-
-### Authorize (verify)
+This server integrates with Mercato to verify and settle agent credits on every `tools/call`.
 
 ```
-POST {{MERCATO_BASE_URL}}/api/v1/payments/authorize
+1. Agent  ──► Mercato /payments/authorize   → receives a token
+2. Agent  ──► POST /mcp  (tools/call + x-mercato-token: <token>)
+3. Server ──► Mercato /payments/verify      → marks token as in-use, stops double-spend
+4.            Tool executes
+5. Server ──► Mercato /payments/settle      → credits the MCP operator
+6. Agent  ◄── tool result
 ```
 
-Called when a `tools/call` request arrives. The `x-mercato-token` header must contain the JSON-encoded authorize payload signed by the agent card:
+> **MASTER_TOKEN**: when `x-mercato-token` matches the `MASTER_TOKEN` env var, both
+> `/payments/verify` and `/payments/settle` are skipped entirely. For local testing only —
+> never set `MASTER_TOKEN` in production.
+
+### Verify
+
+```
+POST {{MERCATO_BASE_URL}}/payments/verify
+```
+
+Called by this server on every `tools/call` before the tool runs. Request body:
 
 ```json
 {
-  "card_id": "...",
-  "payload": {},
-  "nonce": "...",
-  "timestamp": 1712345678,
-  "signature": "...",
-  "mcp_id": "...",
-  "amount": 2
+  "token": "<x-mercato-token value>",
+  "service_name": "<tool name>"
 }
 ```
 
-On success, Mercato returns:
+Mercato marks the token as in-use (preventing replay) and returns the token payload:
 
 ```json
-{ "status": "authorized", "token": { "Data": { ... }, "Signature": "..." } }
+{
+  "service_name": "weather",
+  "amount": 2,
+  "agent_id": "...",
+  "exp": 1712345678
+}
 ```
 
-The returned `token`, along with `card_id`, `amount`, and `nonce`, is carried through async context and used for settlement.
+Returns `402` if the token is invalid or expired, `409` if already used.
 
 ### Settle
 
 ```
-POST {{MERCATO_BASE_URL}}/api/v1/payments/settle
+POST {{MERCATO_BASE_URL}}/payments/settle
 ```
 
-Called after each tool executes successfully. Sends the authorized token back to credit the MCP operator:
+Called after the tool executes successfully. Request body:
 
 ```json
 {
-  "card_id": "...",
-  "amount": 2,
-  "nonce": "...",
-  "token": { "Data": { ... }, "Signature": "..." }
+  "service_name": "weather",
+  "agent_id": "...",
+  "amount": 2
 }
 ```
-
-On success, Mercato returns `{ "status": "settled" }`.
 
 Settlement failures are logged but do not fail the tool response — the service has already been rendered.
 

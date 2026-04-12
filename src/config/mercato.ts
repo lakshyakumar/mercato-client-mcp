@@ -7,7 +7,7 @@ if (!base) {
 export const mercatoConfig = {
   baseUrl: base,
   endpoints: {
-    verify: `${base}/api/v1/payments/authorize`,
-    settle: `${base}/api/v1/payments/settle`,
+    verify: `${base}/payments/verify`,
+    settle: `${base}/payments/settle`,
   },
 };
