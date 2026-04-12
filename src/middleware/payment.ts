@@ -3,6 +3,7 @@ import { Request, Response, NextFunction } from 'express';
 import axios from 'axios';
 import { mercatoConfig } from '../config/mercato';
 
+// Payload returned by Mercato after verifying a token
 export interface MercatoTokenPayload {
   service_name: string;
   amount: number;
@@ -58,8 +59,8 @@ export async function verifyPayment(req: Request, res: Response, next: NextFunct
   }
 
   try {
-    // Send token to Mercato for verification and reservation
-    // Mercato will: verify signature, check service_name matches, reserve the amount
+    // Send token to Mercato for verification — marks the token as in-use
+    // and prevents double-spending before the tool executes
     const response = await axios.post(mercatoConfig.endpoints.verify, {
       token,
       service_name: serviceName,

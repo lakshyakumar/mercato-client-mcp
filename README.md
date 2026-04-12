@@ -172,6 +172,71 @@ Add this to your MCP client config:
 }
 ```
 
+## Mercato payment flow
+
+This server integrates with Mercato to verify and settle agent credits on every `tools/call`.
+
+```
+1. Agent  ──► Mercato /payments/authorize   → receives a token
+2. Agent  ──► POST /mcp  (tools/call + x-mercato-token: <token>)
+3. Server ──► Mercato /payments/verify      → marks token as in-use, stops double-spend
+4.            Tool executes
+5. Server ──► Mercato /payments/settle      → credits the MCP operator
+6. Agent  ◄── tool result
+```
+
+> **MASTER_TOKEN**: when `x-mercato-token` matches the `MASTER_TOKEN` env var, both
+> `/payments/verify` and `/payments/settle` are skipped entirely. For local testing only —
+> never set `MASTER_TOKEN` in production.
+
+### Verify
+
+```
+POST {{MERCATO_BASE_URL}}/payments/verify
+```
+
+Called by this server on every `tools/call` before the tool runs. Request body:
+
+```json
+{
+  "token": "<x-mercato-token value>",
+  "service_name": "<tool name>"
+}
+```
+
+Mercato marks the token as in-use (preventing replay) and returns the token payload:
+
+```json
+{
+  "service_name": "weather",
+  "amount": 2,
+  "agent_id": "...",
+  "exp": 1712345678
+}
+```
+
+Returns `402` if the token is invalid or expired, `409` if already used.
+
+### Settle
+
+```
+POST {{MERCATO_BASE_URL}}/payments/settle
+```
+
+Called after the tool executes successfully. Request body:
+
+```json
+{
+  "service_name": "weather",
+  "agent_id": "...",
+  "amount": 2
+}
+```
+
+Settlement failures are logged but do not fail the tool response — the service has already been rendered.
+
+---
+
 ## Project structure
 
 ```
